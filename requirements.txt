@@ -1,0 +1,11 @@
+aiohttp>=3.9.0
+flask>=3.0.0
+waitress>=3.0.0
+psycopg[binary]>=3.2.0
+
+# For live trading:
+py-clob-client
+# web3>=6.0.0
+
+# Extras
+python-dotenv>=1.0.0

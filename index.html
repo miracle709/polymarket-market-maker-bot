@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PolyBot — Market Making Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg:        #080c12;
+    --bg2:       #0d1420;
+    --bg3:       #111928;
+    --border:    #1d2d45;
+    --border2:   #243550;
+    --green:     #00e5a0;
+    --green2:    #00b87a;
+    --red:       #ff4d6a;
+    --yellow:    #f7c355;
+    --blue:      #4d9fff;
+    --purple:    #a78bfa;
+    --text:      #e2eaf5;
+    --text2:     #7a92b5;
+    --text3:     #3d5270;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Space Grotesk', sans-serif;
+    --glow-g:    0 0 20px rgba(0,229,160,0.15);
+    --glow-r:    0 0 20px rgba(255,77,106,0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── Header ─── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    background: rgba(8,12,18,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--green), var(--blue));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow-g);
+  }
+  .logo h1 {
+    font-family: var(--mono);
+    font-size: 16px; font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+  .logo span {
+    font-size: 11px; color: var(--text2);
+    font-weight: 400; letter-spacing: 0.05em;
+  }
+
+  .header-right { display: flex; align-items: center; gap: 16px; }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.25);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px; font-family: var(--mono);
+    color: var(--green);
+  }
+  .ws-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(77,159,255,0.08);
+    border: 1px solid rgba(77,159,255,0.25);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px; font-family: var(--mono);
+    color: var(--blue);
+  }
+  .ws-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--blue);
+  }
+  .ops-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(167,139,250,0.08);
+    border: 1px solid rgba(167,139,250,0.25);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px; font-family: var(--mono);
+    color: var(--purple);
+  }
+  .ops-legend {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid rgba(167,139,250,0.35);
+    color: var(--purple);
+    font-size: 10px;
+    cursor: help;
+    user-select: none;
+    background: transparent;
+    padding: 0;
+    line-height: 1;
+  }
+  .ops-legend:focus-visible {
+    outline: 2px solid rgba(167,139,250,0.45);
+    outline-offset: 2px;
+  }
+  .ops-legend-tip {
+    position: absolute;
+    top: 22px;
+    right: 0;
+    display: none;
+    min-width: 230px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border2);
+    background: var(--bg2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.5;
+    z-index: 120;
+    white-space: normal;
+  }
+  .ops-legend-tip.left {
+    right: auto;
+    left: 0;
+  }
+  .ops-legend-tip.above {
+    top: auto;
+    bottom: 22px;
+  }
+  .ops-legend:hover .ops-legend-tip {
+    display: block;
+  }
+  .ops-legend[aria-expanded="true"] .ops-legend-tip {
+    display: block;
+  }
+  .status-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--green); }
+    50% { opacity: 0.4; box-shadow: none; }
+  }
+
+  .btc-badge {
+    font-family: var(--mono); font-size: 13px; font-weight: 600;
+    color: var(--yellow);
+    background: rgba(247,195,85,0.08);
+    border: 1px solid rgba(247,195,85,0.2);
+    border-radius: 6px; padding: 5px 10px;
+  }
+
+  /* ─── Layout ─── */
+  main {
+    position: relative; z-index: 1;
+    padding: 24px 28px;
+    max-width: 1600px; margin: 0 auto;
+  }
+
+  /* ─── Stats Grid ─── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px; margin-bottom: 20px;
+  }
+  @media (max-width: 1100px) { .stats-grid { grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 640px)  { .stats-grid { grid-template-columns: 1fr; } }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent, var(--green)), transparent);
+    opacity: 0.6;
+  }
+  .stat-card:hover {
+    border-color: var(--border2);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  .stat-label {
+    font-size: 11px; font-family: var(--mono);
+    color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+  .stat-value {
+    font-family: var(--mono); font-size: 28px; font-weight: 700;
+    line-height: 1;
+    color: var(--accent, var(--green));
+  }
+  .stat-sub {
+    font-size: 11px; color: var(--text2); margin-top: 6px;
+    font-family: var(--mono);
+  }
+  .stat-icon {
+    position: absolute; right: 16px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 28px; opacity: 0.12;
+  }
+
+  /* ─── Charts Row ─── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px; margin-bottom: 20px;
+  }
+  @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title {
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text2);
+  }
+  .panel-badge {
+    font-family: var(--mono); font-size: 10px;
+    padding: 3px 8px; border-radius: 10px;
+    background: rgba(0,229,160,0.1);
+    color: var(--green); border: 1px solid rgba(0,229,160,0.2);
+  }
+  .panel-body { padding: 16px; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* ─── Bottom Row ─── */
+  .trades-row { margin-bottom: 14px; }
+  .secondary-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 900px) {
+    .secondary-row { grid-template-columns: 1fr; }
+  }
+
+  /* ─── Trade Table ─── */
+  .trade-table { width: 100%; border-collapse: collapse; }
+  .trade-table th {
+    font-family: var(--mono); font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text3); font-weight: 500;
+    padding: 8px 10px; text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .trade-table td {
+    font-family: var(--mono); font-size: 11px;
+    padding: 7px 10px; color: var(--text2);
+    border-bottom: 1px solid rgba(29,45,69,0.5);
+    white-space: nowrap;
+  }
+  .trade-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .side-buy  { color: var(--green) !important; }
+  .side-sell { color: var(--red) !important; }
+  .pnl-pos   { color: var(--green) !important; }
+  .pnl-neg   { color: var(--red) !important; }
+  .trade-table.polymarket-style {
+    table-layout: fixed;
+  }
+  .trade-table.polymarket-style thead th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--bg2);
+    box-shadow: 0 1px 0 var(--border);
+  }
+  .trade-table.polymarket-style th {
+    font-size: 10px;
+    padding: 9px 10px;
+    letter-spacing: 0.05em;
+  }
+  .trade-table.polymarket-style th.num-head {
+    text-align: right;
+  }
+  .trade-table.polymarket-style td {
+    font-size: 12px;
+    padding: 9px 10px;
+    white-space: normal;
+    vertical-align: middle;
+    line-height: 1.3;
+  }
+  .trade-table.polymarket-style td.market-cell {
+    width: 58%;
+  }
+  .trade-table.polymarket-style .market-main {
+    font-family: var(--sans);
+    font-size: 16px;
+    color: var(--text1);
+    line-height: 1.2;
+    margin-bottom: 3px;
+  }
+  .trade-table.polymarket-style .market-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .trade-table.polymarket-style td.num-cell {
+    text-align: right;
+    width: 10%;
+    font-family: var(--mono);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .trade-table.polymarket-style td.url-cell {
+    width: 12%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+  }
+  .trade-table.polymarket-style .side-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border: 1px solid transparent;
+  }
+  .trade-table.polymarket-style .side-pill.yes {
+    color: var(--green);
+    background: rgba(0,229,160,0.12);
+    border-color: rgba(0,229,160,0.26);
+  }
+  .trade-table.polymarket-style .side-pill.no {
+    color: var(--red);
+    background: rgba(255,77,106,0.12);
+    border-color: rgba(255,77,106,0.26);
+  }
+  .trade-table.polymarket-style .dir-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border: 1px solid transparent;
+  }
+  .trade-table.polymarket-style .dir-pill.up {
+    color: var(--blue);
+    background: rgba(77,159,255,0.12);
+    border-color: rgba(77,159,255,0.26);
+  }
+  .trade-table.polymarket-style .dir-pill.down {
+    color: var(--yellow);
+    background: rgba(247,195,85,0.12);
+    border-color: rgba(247,195,85,0.26);
+  }
+  .trade-table.polymarket-style .label-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--purple);
+    background: rgba(167,139,250,0.12);
+    border: 1px solid rgba(167,139,250,0.26);
+  }
+
+  /* ─── Market Breakdown ─── */
+  .market-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(29,45,69,0.4);
+  }
+  .market-item:last-child { border-bottom: none; }
+  .market-bar-wrap { flex: 1; height: 4px; background: var(--bg3); border-radius: 2px; }
+  .market-bar { height: 100%; background: var(--green); border-radius: 2px; transition: width 0.8s; }
+  .market-label { font-family: var(--mono); font-size: 10px; color: var(--text2); width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .market-pnl { font-family: var(--mono); font-size: 11px; font-weight: 600; min-width: 60px; text-align: right; }
+
+  /* ─── Quotes ─── */
+  .quote-row {
+    display: grid;
+    grid-template-columns: 120px 1fr 1fr 1fr 1fr 50px;
+    gap: 6px; align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(29,45,69,0.4);
+    font-family: var(--mono); font-size: 11px;
+  }
+  .quote-row:last-child { border-bottom: none; }
+  .quote-label { font-size: 10px; color: var(--text3); }
+  .placed-yes { color: var(--green); }
+  .placed-no  { color: var(--text3); }
+
+  /* ─── Log Terminal ─── */
+  .log-terminal {
+    background: #060a0f;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    height: 200px; overflow-y: auto;
+    font-family: var(--mono); font-size: 11px;
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+  .log-terminal::-webkit-scrollbar { width: 4px; }
+  .log-terminal::-webkit-scrollbar-track { background: transparent; }
+  .log-terminal::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .log-line { color: var(--text3); }
+  .log-line.info    { color: var(--text2); }
+  .log-line.warning { color: var(--yellow); }
+  .log-line.error   { color: var(--red); }
+  .log-line.trade   { color: var(--green); }
+
+  /* ─── Controls ─── */
+  .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 8px 18px; border-radius: 8px; border: none;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-green {
+    background: var(--green); color: #060a0f;
+  }
+  .btn-green:hover { background: #00ffb3; transform: translateY(-1px); }
+  .btn-red {
+    background: transparent; color: var(--red);
+    border: 1px solid var(--red);
+  }
+  .btn-red:hover { background: rgba(255,77,106,0.1); }
+  .btn-gray {
+    background: var(--bg3); color: var(--text2);
+    border: 1px solid var(--border);
+  }
+  .btn-gray:hover { border-color: var(--border2); }
+
+  /* ─── Win rate ring ─── */
+  .ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  svg.ring { transform: rotate(-90deg); }
+  .ring-text { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--green); }
+  .ring-sub  { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  /* ─── Scrollable table container ─── */
+  .table-scroll { overflow-y: auto; max-height: 280px; }
+  .table-scroll::-webkit-scrollbar { width: 3px; }
+  .table-scroll::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  /* Loading shimmer */
+  .shimmer {
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--border) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 4px; height: 20px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🤖</div>
+    <div>
+      <h1>POLY<span style="color:var(--green)">BOT</span></h1>
+      <span>Market Making Engine v1.0</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="btc-badge" id="btc-badge">BTC $—</div>
+    <div class="status-pill" id="status-pill">
+      <div class="dot"></div>
+      <span id="status-text">LIVE</span>
+    </div>
+    <div class="ws-pill" id="ws-pill">
+      <div class="dot"></div>
+      <span id="ws-text">WS —</span>
+    </div>
+    <div class="ops-pill" id="ops-pill">
+      <span id="ops-text">ORD — | LAT —</span>
+      <button
+        type="button"
+        class="ops-legend"
+        id="ops-legend"
+        aria-label="Explain trend markers"
+        aria-controls="ops-legend-tip"
+        aria-expanded="false"
+      >
+        ?
+        <span class="ops-legend-tip" id="ops-legend-tip">MKTS = live BTC market count. AGE = seconds since latest Gamma/Binance refresh.</span>
+      </button>
+    </div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--text3)" id="last-update">—</div>
+  </div>
+</header>
+
+<main>
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-green" onclick="refreshAll()">⟳ Refresh</button>
+    <button class="btn btn-gray" onclick="toggleAutoRefresh()">⏱ Auto-refresh: <span id="auto-label">ON</span></button>
+    <div style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text3);display:flex;align-items:center;gap:6px;">
+      Mode: <span style="color:var(--green);font-weight:600" id="mode-label">LIVE MARKET DATA</span>
+      &nbsp;|&nbsp; Polymarket + Binance
+    </div>
+  </div>
+
+  <!-- Execution Quality -->
+  <div class="panel" style="margin-bottom:14px;">
+    <div class="panel-header">
+      <span class="panel-title">Execution Quality</span>
+      <span class="panel-badge" id="exec-score">SCORE —</span>
+      <span class="panel-badge" id="exec-updated">—</span>
+    </div>
+    <div class="panel-body" style="padding:10px 14px;">
+      <div class="quote-row" style="font-size:11px;font-family:var(--mono);grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:4px 0;border:none;">
+        <span id="exec-hit">Q-HIT —</span>
+        <span id="exec-ack">ACK —</span>
+        <span id="exec-fill">FILL —</span>
+        <span id="exec-edge">EDGE —</span>
+        <span id="exec-dist">DIST —</span>
+      </div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:6px;">
+        <span id="exec-counts">considered=0 eligible=0 attempts=0 acks=0 fills=0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card" style="--accent:var(--green)">
+      <div class="stat-label" id="stat-lbl-a">Total Market Volume</div>
+      <div class="stat-value" id="stat-pnl">$—</div>
+      <div class="stat-sub" id="stat-pnl-sub">Loading…</div>
+      <div class="stat-icon">💰</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--blue)">
+      <div class="stat-label" id="stat-lbl-b">Active BTC Markets</div>
+      <div class="stat-value" id="stat-trades">—</div>
+      <div class="stat-sub" id="stat-trades-sub">Loading…</div>
+      <div class="stat-icon">⚡</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--yellow)">
+      <div class="stat-label" id="stat-lbl-c">Volume-Weighted YES</div>
+      <div class="stat-value" id="stat-daily">—¢</div>
+      <div class="stat-sub" id="stat-daily-sub">Across active BTC markets</div>
+      <div class="stat-icon">📅</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--purple)">
+      <div class="stat-label" id="stat-lbl-d">YES >= 50%</div>
+      <div class="stat-value" id="stat-wr">—%</div>
+      <div class="stat-sub" id="stat-wr-sub">Market breadth</div>
+      <div class="stat-icon">🎯</div>
+    </div>
+  </div>
+
+  <div class="panel" id="clob-wallet-panel" style="display:none;margin-bottom:14px;">
+    <div class="panel-header">
+      <span class="panel-title">Polymarket CLOB — USDC collateral</span>
+      <span class="panel-badge" id="clob-wallet-badge">—</span>
+    </div>
+    <div class="panel-body" style="padding:10px 14px;font-family:var(--mono);font-size:12px;">
+      <div id="clob-wallet-main">—</div>
+      <div style="color:var(--text3);font-size:10px;margin-top:6px;line-height:1.35;" id="clob-wallet-sub"></div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="charts-row">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="pnl-panel-title">Top BTC Market Volumes</span>
+        <span class="panel-badge" id="pnl-badge">LIVE</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="pnl-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">BTC Price (24h)</span>
+        <span class="panel-badge" id="btc-badge2">—</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="btc-chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Orders Row -->
+  <div class="trades-row">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="trades-panel-title">Live Market Snapshot</span>
+        <span class="panel-badge" id="trades-badge">—</span>
+      </div>
+      <div class="panel-body" style="padding:0">
+        <div class="table-scroll">
+          <table class="trade-table" id="trade-table">
+            <colgroup id="trade-table-colgroup"></colgroup>
+            <thead id="trade-table-head">
+              <tr>
+                <th>Time</th>
+                <th>Market</th>
+                <th>YES</th>
+                <th>NO</th>
+                <th>MID</th>
+                <th>Spread</th>
+                <th>Volume</th>
+                <th>24h</th>
+                <th>Market URL</th>
+              </tr>
+            </thead>
+            <tbody id="trades-body">
+              <tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secondary Row -->
+  <div class="secondary-row">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="markets-panel-title">Market Volume Breakdown</span>
+      </div>
+      <div class="panel-body">
+        <div id="markets-breakdown">
+          <div class="shimmer" style="margin-bottom:10px"></div>
+          <div class="shimmer" style="margin-bottom:10px"></div>
+          <div class="shimmer"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="hourly-panel-title">24h Change by Market (%)</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap" style="height:180px"><canvas id="hourly-chart"></canvas></div>
+        <div style="display:flex;justify-content:center;padding-top:10px">
+          <div class="ring-wrap">
+            <svg class="ring" width="90" height="90" viewBox="0 0 90 90">
+              <circle cx="45" cy="45" r="36" fill="none" stroke="var(--bg3)" stroke-width="8"/>
+              <circle id="ring-circle" cx="45" cy="45" r="36" fill="none"
+                stroke="var(--green)" stroke-width="8"
+                stroke-dasharray="226.2" stroke-dashoffset="226.2"
+                stroke-linecap="round" style="transition:stroke-dashoffset 1s"/>
+            </svg>
+            <div class="ring-text" id="ring-pct">—%</div>
+            <div class="ring-sub">YES >= 50% breadth</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Feed Log -->
+  <div class="panel-header" style="background:var(--bg2);border:1px solid var(--border);border-radius:12px 12px 0 0;border-bottom:none;margin-bottom:0">
+    <span class="panel-title">Data Feed Log</span>
+    <span class="panel-badge">TAIL</span>
+  </div>
+  <div class="log-terminal" id="log-output" style="border-radius:0 0 12px 12px;margin-bottom:20px">
+    <div class="log-line">Waiting for bot data…</div>
+  </div>
+
+  <!-- Live Quotes -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Live Quotes</span>
+      <span class="panel-badge">CLOB</span>
+    </div>
+    <div class="panel-body" style="padding:0 16px">
+      <div class="quote-row" style="font-size:10px;color:var(--text3);font-family:var(--mono);border-bottom:1px solid var(--border);padding:6px 0">
+        <span>SRC</span><span>MARKET</span><span>FAIR</span><span>BID/ASK</span><span id="quotes-h-edge">EDGE</span><span>BOOK</span>
+      </div>
+      <div id="quotes-body">
+        <div class="shimmer" style="margin:8px 0"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─── Chart instances ─────────────────────────────────────────────────────────
+let pnlChart, btcChart, hourlyChart;
+let autoRefreshOn = true;
+let autoTimer;
+let prevOrdersPlaced = null;
+let prevLatencyMs = null;
+let dashboardSource = 'gamma';
+const el = id => document.getElementById(id);
+
+function unwrapRows(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.rows)) return payload.rows;
+  return [];
+}
+
+function payloadSource(payload, fallback = 'gamma') {
+  if (payload && typeof payload.source === 'string') return payload.source;
+  return fallback;
+}
+
+function applyDashboardChrome() {
+  const db = dashboardSource === 'db';
+  const pnlT = el('pnl-panel-title');
+  const trT = el('trades-panel-title');
+  const mkT = el('markets-panel-title');
+  const hrT = el('hourly-panel-title');
+  const qe = el('quotes-h-edge');
+  if (pnlT) pnlT.textContent = db ? 'Realized PnL (bot snapshots)' : 'Top BTC Market Volumes';
+  if (trT) trT.textContent = db ? 'Recent bot orders' : 'Live Market Snapshot';
+  if (mkT) mkT.textContent = db ? 'PnL by market (filled)' : 'Market Volume Breakdown';
+  if (hrT) hrT.textContent = db ? 'Hourly realized PnL ($)' : '24h Change by Market (%)';
+  if (qe) qe.textContent = 'EDGE';
+}
+
+const CHART_DEFAULTS = {
+  borderWidth: 2,
+  pointRadius: 0,
+  tension: 0.4,
+};
+
+const PILL_THEMES = {
+  green: { border: 'rgba(0,229,160,0.25)', bg: 'rgba(0,229,160,0.08)', color: 'var(--green)' },
+  yellow: { border: 'rgba(247,195,85,0.25)', bg: 'rgba(247,195,85,0.08)', color: 'var(--yellow)' },
+  red: { border: 'rgba(255,77,106,0.25)', bg: 'rgba(255,77,106,0.08)', color: 'var(--red)' },
+  blue: { border: 'rgba(77,159,255,0.25)', bg: 'rgba(77,159,255,0.08)', color: 'var(--blue)' },
+};
+
+function makeGradient(ctx, color) {
+  const g = ctx.createLinearGradient(0, 0, 0, 220);
+  g.addColorStop(0, color + '40');
+  g.addColorStop(1, color + '00');
+  return g;
+}
+
+function applyPillTheme(pillEl, dotEl, textEl, textValue, theme) {
+  const palette = PILL_THEMES[theme];
+  textEl.textContent = textValue;
+  pillEl.style.borderColor = palette.border;
+  pillEl.style.background = palette.bg;
+  pillEl.style.color = palette.color;
+  dotEl.style.background = palette.color;
+}
+
+function initLineChart({ canvasId, labels, values, lineColor, datasetLabel, xTicks, tickSize }) {
+  const ctx = el(canvasId).getContext('2d');
+  const grad = makeGradient(ctx, lineColor);
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: datasetLabel,
+        data: values,
+        borderColor: lineColor,
+        backgroundColor: grad,
+        fill: true,
+        ...CHART_DEFAULTS,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#0d1420', borderColor: '#1d2d45', borderWidth: 1,
+        titleColor: '#7a92b5', bodyColor: '#e2eaf5',
+        callbacks: { label: ctx => ' $' + fmtNum(ctx.raw, 0) }
+      }},
+      scales: {
+        x: { ticks: { color:'#3d5270', maxTicksLimit:xTicks, font:{family:'JetBrains Mono',size:tickSize} }, grid: { color:'#1d2d45' } },
+        y: { ticks: { color:'#3d5270', font:{family:'JetBrains Mono',size:tickSize}, callback: v=>'$'+v.toLocaleString() }, grid: { color:'#1d2d45' } }
+      }
+    }
+  });
+}
+
+// ─── PnL Curve Chart ─────────────────────────────────────────────────────────
+function initPnlChart(labels, values) {
+  pnlChart = initLineChart({
+    canvasId: 'pnl-chart',
+    labels,
+    values,
+    lineColor: '#00e5a0',
+    datasetLabel: 'PnL ($)',
+    xTicks: 8,
+    tickSize: 10,
+  });
+}
+
+// ─── BTC Chart ────────────────────────────────────────────────────────────────
+function initBtcChart(labels, values) {
+  btcChart = initLineChart({
+    canvasId: 'btc-chart',
+    labels,
+    values,
+    lineColor: '#f7c355',
+    datasetLabel: 'BTC ($)',
+    xTicks: 6,
+    tickSize: 9,
+  });
+}
+
+// ─── Hourly Chart ─────────────────────────────────────────────────────────────
+function initHourlyChart(labels, values, isDollars = false) {
+  const ctx = document.getElementById('hourly-chart').getContext('2d');
+  hourlyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: isDollars ? 'PnL ($)' : 'Change %',
+        data: values,
+        backgroundColor: values.map(v => v >= 0 ? 'rgba(0,229,160,0.6)' : 'rgba(255,77,106,0.6)'),
+        borderColor: values.map(v => v >= 0 ? '#00e5a0' : '#ff4d6a'),
+        borderWidth: 1, borderRadius: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor:'#0d1420', borderColor:'#1d2d45', borderWidth:1,
+        callbacks: {
+          label: ctx => isDollars
+            ? (' $' + fmtNum(ctx.raw, 2))
+            : (' ' + ctx.raw.toFixed(2) + '%'),
+        }
+      }},
+      scales: {
+        x: { ticks: { color:'#3d5270', maxTicksLimit:6, font:{family:'JetBrains Mono',size:9} }, grid: { color:'#1d2d45' } },
+        y: {
+          ticks: {
+            color:'#3d5270',
+            font:{family:'JetBrains Mono',size:9},
+            callback: v => (isDollars ? ('$' + fmtNum(v, 0)) : (v + '%')),
+          },
+          grid: { color:'#1d2d45' },
+        }
+      }
+    }
+  });
+  hourlyChart._polyDollars = isDollars;
+}
+
+function updateChart(chart, labels, data) {
+  chart.data.labels = labels;
+  chart.data.datasets[0].data = data;
+  if (chart === hourlyChart) {
+    chart.data.datasets[0].backgroundColor = data.map(v => v >= 0 ? 'rgba(0,229,160,0.6)' : 'rgba(255,77,106,0.6)');
+    chart.data.datasets[0].borderColor = data.map(v => v >= 0 ? '#00e5a0' : '#ff4d6a');
+  }
+  chart.update('none');
+}
+
+// ─── Data fetching ────────────────────────────────────────────────────────────
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  const text = await r.text();
+  if (!r.ok) {
+    throw new Error(`${url} HTTP ${r.status}: ${text.slice(0, 200)}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (_e) {
+    throw new Error(`${url}: response is not JSON`);
+  }
+}
+
+function fmtPnl(v) {
+  const sign = v >= 0 ? '+' : '';
+  return sign + '$' + fmtNum(Math.abs(v), 0);
+}
+function fmtTime(iso) {
+  return iso ? iso.slice(11,16) : '—';
+}
+function truncate(s, n) {
+  return s && s.length > n ? s.slice(0,n)+'…' : (s||'');
+}
+function fmtNum(v, maxFractionDigits = 0) {
+  return Number(v || 0).toLocaleString('en', { maximumFractionDigits: maxFractionDigits });
+}
+
+function extractStrikeLabel(marketQuestion) {
+  const q = String(marketQuestion || '');
+  const m = q.match(/(?:\$)?(\d{1,3}(?:,\d{3})+)/);
+  return m ? m[1] : null;
+}
+
+function updateClobWalletPanel(d) {
+  const panel = el('clob-wallet-panel');
+  const main = el('clob-wallet-main');
+  const sub = el('clob-wallet-sub');
+  const badge = el('clob-wallet-badge');
+  const raw = d.clob_collateral_usdc;
+  const err = d.clob_collateral_usdc_error;
+  const v = raw == null ? NaN : Number(raw);
+  if (Number.isFinite(v)) {
+    panel.style.display = '';
+    main.textContent = 'Available USDC (exchange): $' + fmtNum(v, 2);
+    sub.textContent =
+      'This is what Polymarket CLOB reports for your API wallet. It is not the same as “Snapshot balance” / modeled equity in the stat cards, which comes from the bot ledger (starting reference + realized PnL).';
+    badge.textContent = 'CLOB';
+    badge.style.color = 'var(--green)';
+    return;
+  }
+  if (err) {
+    panel.style.display = '';
+    main.textContent = 'CLOB balance unavailable';
+    sub.textContent = err;
+    badge.textContent = 'WARN';
+    badge.style.color = 'var(--yellow)';
+    return;
+  }
+  panel.style.display = 'none';
+}
+
+function trendMarker(current, previous, preferLower = false) {
+  if (previous === null || !Number.isFinite(previous)) return '=';
+  if (Math.abs(current - previous) < 0.0001) return '=';
+  const improving = preferLower ? (current < previous) : (current > previous);
+  return improving ? '+' : '-';
+}
+
+async function loadStatus() {
+  const d = await fetchJSON('/api/status');
+  const statusText = el('status-text');
+  const statusPill = el('status-pill');
+  const wsPill = el('ws-pill');
+  const wsText = el('ws-text');
+  const opsText = el('ops-text');
+  const modeLabel = el('mode-label');
+  const dot = statusPill.querySelector('.dot');
+  const wsDot = wsPill.querySelector('.dot');
+
+  const feedOk = !!d.healthy;
+  const botOn = !!d.bot_connected;
+  const halted = !!d.kill_switch;
+  const envLive = !!d.env_ready_for_live_orders;
+
+  if (!feedOk) {
+    modeLabel.textContent = 'Market data degraded · check Gamma / Binance';
+    modeLabel.style.color = 'var(--yellow)';
+  } else if (halted) {
+    modeLabel.textContent = 'Kill switch · orders halted · Polymarket + Binance';
+    modeLabel.style.color = 'var(--red)';
+  } else if (!botOn) {
+    modeLabel.textContent = envLive
+      ? 'Market data live · start market_maker.py to connect the bot'
+      : 'Set POLY_ENABLE_LIVE_TRADING=1 and CLOB credentials in server .env';
+    modeLabel.style.color = envLive ? 'var(--yellow)' : 'var(--text3)';
+  } else {
+    modeLabel.textContent = 'Live CLOB · real capital at risk · Polymarket + Binance';
+    modeLabel.style.color = 'var(--red)';
+  }
+
+  if (halted) {
+    applyPillTheme(statusPill, dot, statusText, 'HALTED', 'red');
+  } else if (!feedOk) {
+    applyPillTheme(statusPill, dot, statusText, 'DATA ISSUE', 'yellow');
+  } else if (!botOn) {
+    applyPillTheme(statusPill, dot, statusText, 'NO BOT', 'yellow');
+  } else {
+    applyPillTheme(statusPill, dot, statusText, 'LIVE $', 'red');
+  }
+
+  applyPillTheme(wsPill, wsDot, wsText, 'GAMMA + BINANCE', 'blue');
+  const marketAge = Number(d.market_age_sec || 0);
+  const btcAge = Number(d.btc_age_sec || 0);
+  opsText.textContent = `MKTS ${Number(d.market_count || 0)} | AGE MKT ${marketAge.toFixed(1)}s / BTC ${btcAge.toFixed(1)}s`;
+}
+
+async function loadSummary() {
+  const d = await fetchJSON('/api/summary');
+  dashboardSource = d.dashboard_data_source === 'db' ? 'db' : 'gamma';
+
+  const btcPrice = Number(d.btc_price || 0);
+  el('btc-badge').textContent = 'BTC $' + fmtNum(btcPrice, 0);
+  el('btc-badge2').textContent = '$' + fmtNum(btcPrice, 0);
+
+  if (dashboardSource === 'db') {
+    el('stat-lbl-a').textContent = 'Filled notional (lifetime)';
+    el('stat-lbl-b').textContent = 'Distinct markets (24h)';
+    el('stat-lbl-c').textContent = 'Current balance (CLOB)';
+    el('stat-lbl-d').textContent = 'Filled win rate';
+
+    const fillVol = Number(d.bot_fill_volume || 0);
+    const realized = Number(d.bot_realized_pnl || 0);
+    el('stat-pnl').textContent = '$' + fmtNum(fillVol, 0);
+    el('stat-pnl').style.color = realized >= 0 ? 'var(--green)' : 'var(--red)';
+    el('stat-pnl-sub').textContent = `Realized ${fmtPnl(realized)} · ${Number(d.bot_filled_count || 0)} fills `;
+
+    el('stat-trades').textContent = String(Number(d.bot_distinct_markets_24h || 0));
+    el('stat-trades-sub').textContent = `Bot trades (all time): ${Number(d.bot_total_trades || 0)}`;
+
+    const clobBalRaw = d.clob_collateral_usdc;
+    const clobBal = Number(clobBalRaw);
+    const hasClobBal = Number.isFinite(clobBalRaw) || Number.isFinite(clobBal);
+    const ledgerBal = Number(d.bot_balance || 0);
+    const shownBal = hasClobBal ? clobBal : ledgerBal;
+    el('stat-daily').textContent = '$' + fmtNum(shownBal, 2);
+    el('stat-daily').style.color = 'var(--yellow)';
+    if (hasClobBal) {
+      el('stat-daily-sub').textContent =
+        `Ledger ${fmtPnl(ledgerBal)} · Daily ${fmtPnl(Number(d.bot_daily_pnl || 0))}`;
+    } else {
+      el('stat-daily-sub').textContent =
+        `Daily PnL ${fmtPnl(Number(d.bot_daily_pnl || 0))} · fallback to internal ledger`;
+    }
+
+    const wr = Number(d.bot_win_rate_pct || 0);
+    el('stat-wr').textContent = wr.toFixed(1) + '%';
+    el('stat-wr-sub').textContent = `${Number(d.bot_filled_count || 0)} filled trades in DB`;
+
+    el('trades-badge').textContent = 'PostgreSQL';
+    const pct = Math.max(0, Math.min(100, wr));
+    el('ring-pct').textContent = pct.toFixed(1) + '%';
+    const circ = 2 * Math.PI * 36;
+    el('ring-circle').setAttribute('stroke-dashoffset', circ * (1 - pct / 100));
+    updateClobWalletPanel(d);
+    return;
+  }
+
+  el('stat-lbl-a').textContent = 'Total Market Volume';
+  el('stat-lbl-b').textContent = 'Active BTC Markets';
+  el('stat-lbl-c').textContent = 'Volume-Weighted YES';
+  el('stat-lbl-d').textContent = 'YES >= 50%';
+
+  const totalVolume = Number(d.total_market_volume || 0);
+  const weightedYesCents = Number(d.weighted_yes_cents || 0);
+  const breadthPct = Number(d.yes_ge_50_pct || 0);
+  const activeMarkets = Number(d.active_markets || 0);
+  const topMarket = d.top_market_question || '—';
+  const topYesCents = Number(d.top_market_yes_cents || 0);
+  const topVolume = Number(d.top_market_volume || 0);
+
+  el('stat-pnl').textContent = '$' + fmtNum(totalVolume, 0);
+  el('stat-pnl').style.color = 'var(--green)';
+  el('stat-pnl-sub').textContent = `Top: ${truncate(topMarket, 26)} (${topYesCents.toFixed(1)}¢, $${fmtNum(topVolume, 0)})`;
+  el('stat-trades').textContent = activeMarkets.toLocaleString();
+  el('stat-trades-sub').textContent = `Avg YES: ${Number(d.avg_yes_cents || 0).toFixed(1)}¢`;
+  el('stat-daily').textContent = weightedYesCents.toFixed(1) + '¢';
+  el('stat-daily').style.color = 'var(--yellow)';
+  el('stat-wr').textContent = breadthPct.toFixed(1) + '%';
+  el('stat-wr-sub').textContent = `${activeMarkets} active BTC markets`;
+  el('trades-badge').textContent = activeMarkets + ' live';
+
+  const pct = breadthPct;
+  el('ring-pct').textContent = pct + '%';
+  const circ = 2 * Math.PI * 36;
+  el('ring-circle').setAttribute('stroke-dashoffset', circ * (1 - pct / 100));
+  updateClobWalletPanel(d);
+}
+
+async function loadPnlCurve() {
+  const raw = await fetchJSON('/api/pnl_curve');
+  const data = unwrapRows(raw);
+  if (!data.length) {
+    if (pnlChart) updateChart(pnlChart, [], []);
+    return;
+  }
+  const labels = data.map(d => truncate(d.label || '—', 10));
+  const values = data.map(d => +(d.value || 0));
+  if (!pnlChart) initPnlChart(labels, values);
+  else updateChart(pnlChart, labels, values);
+  const total = values.reduce((a, b) => a + b, 0);
+  if (payloadSource(raw, 'gamma') === 'db') {
+    const last = values.length ? values[values.length - 1] : 0;
+    el('pnl-badge').textContent = 'DB · $' + fmtNum(last, 0);
+  } else {
+    el('pnl-badge').textContent = '$' + fmtNum(total || 0, 0);
+  }
+}
+
+async function loadBtc() {
+  const raw = await fetchJSON('/api/btc');
+  const data = unwrapRows(raw);
+  const labels = data.map(d => (d.ts && d.ts.length >= 16) ? d.ts.slice(11, 16) : (d.ts || '—'));
+  const values = data.map(d => d.price);
+  if (!btcChart) initBtcChart(labels, values);
+  else updateChart(btcChart, labels, values);
+}
+
+function setTradesTableHead(isBot) {
+  const thead = el('trade-table-head');
+  const table = el('trade-table');
+  const colgroup = el('trade-table-colgroup');
+  if (!thead) return;
+  if (isBot) {
+    if (table) table.classList.add('polymarket-style');
+    if (colgroup) colgroup.innerHTML = `
+      <col style="width:58%">
+      <col style="width:10%">
+      <col style="width:10%">
+      <col style="width:10%">
+      <col style="width:12%">
+    `;
+    thead.innerHTML = `<tr>
+      <th>Market</th><th class="num-head">Shares</th><th class="num-head">Spent</th><th class="num-head">PnL</th><th>URL</th>
+    </tr>`;
+  } else {
+    if (table) table.classList.remove('polymarket-style');
+    if (colgroup) colgroup.innerHTML = '';
+    thead.innerHTML = `<tr>
+      <th>Time</th><th>Market</th><th>YES</th><th>NO</th><th>MID</th>
+      <th>Spread</th><th>Volume</th><th>24h</th><th>Market URL</th>
+    </tr>`;
+  }
+}
+
+async function loadTrades() {
+  const raw = await fetchJSON('/api/trades/recent');
+  const data = unwrapRows(raw);
+  const src = payloadSource(raw, 'gamma');
+  const tbody = el('trades-body');
+  const isBot = src === 'db';
+  setTradesTableHead(isBot);
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px">${
+      isBot ? 'No rows in trades table' : 'No live markets found'
+    }</td></tr>`;
+    return;
+  }
+  if (isBot) {
+    tbody.innerHTML = data.map(t => {
+      const shares = Math.abs(Number(t.size_shares || 0));
+      const sideRaw = String(t.side || '').toUpperCase();
+      const buyLabel = String(t.display_buy_label || 'YES').trim().toUpperCase();
+      const sellLabel = String(t.display_sell_label || 'NO').trim().toUpperCase();
+      const displayLabel = sideRaw === 'SELL' ? sellLabel : buyLabel;
+      const cents = Number(t.price_cents || 0);
+      const spentUsd = Math.abs(Number(t.volume_usd || 0));
+      const pnl = Number(t.pnl || 0);
+      const strike = extractStrikeLabel(t.market_q || '');
+      const orderSummary = strike
+        ? `${displayLabel} ${cents.toFixed(1)}c at ${strike}`
+        : `${displayLabel} ${cents.toFixed(1)}c`;
+      let labelHtml = '';
+      if (displayLabel === 'YES') {
+        labelHtml = `<span class="side-pill yes">${displayLabel}</span>`;
+      } else if (displayLabel === 'NO') {
+        labelHtml = `<span class="side-pill no">${displayLabel}</span>`;
+      } else if (displayLabel === 'UP') {
+        labelHtml = `<span class="dir-pill up">${displayLabel}</span>`;
+      } else if (displayLabel === 'DOWN') {
+        labelHtml = `<span class="dir-pill down">${displayLabel}</span>`;
+      } else {
+        labelHtml = `<span class="label-pill">${displayLabel}</span>`;
+      }
+      const statusText = String(t.status || '').trim().toUpperCase() || '—';
+      return `
+    <tr>
+      <td class="market-cell">
+        <div class="market-main" title="${t.market_q || ''}">${t.market_q || '—'}</div>
+        <div class="market-sub">
+          ${labelHtml}
+          <span>${orderSummary}</span>
+          <span>${statusText}</span>
+        </div>
+      </td>
+      <td class="num-cell">${fmtNum(shares, 2)}</td>
+      <td class="num-cell">$${fmtNum(spentUsd, 2)}</td>
+      <td class="num-cell" style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtPnl(pnl)}</td>
+      <td class="url-cell">${
+        t.market_url
+          ? `<a href="${t.market_url}" target="_blank" rel="noopener noreferrer" style="color:var(--green);text-decoration:none">${truncate(t.market_url.replace('https://',''), 44)}</a>`
+          : '<span style="color:var(--text3)">—</span>'
+      }</td>
+    </tr>`;
+    }).join('');
+    return;
+  }
+  tbody.innerHTML = data.map(t => `
+    <tr>
+      <td>${fmtTime(t.ts)}</td>
+      <td title="${t.market_q||''}">
+        ${truncate(t.market_q||'—', 28)}
+        <div style="color:var(--text3);font-size:10px;margin-top:2px">Vol $${fmtNum(+t.volume_usd, 0)}</div>
+      </td>
+      <td style="color:var(--yellow)">${(+t.yes_cents).toFixed(2)}c</td>
+      <td style="color:var(--blue)">${(+t.no_cents).toFixed(2)}c</td>
+      <td>${(+t.mid_cents).toFixed(2)}c</td>
+      <td>${(+t.spread_cents).toFixed(2)}c</td>
+      <td>$${fmtNum(+t.volume_usd, 0)}</td>
+      <td class="${(+t.change_24h_pct)>=0?'pnl-pos':'pnl-neg'}">${(+t.change_24h_pct).toFixed(2)}%</td>
+      <td>${
+        t.market_url
+          ? `<a href="${t.market_url}" target="_blank" rel="noopener noreferrer" style="color:var(--green);text-decoration:none">${truncate(t.market_url.replace('https://',''), 34)}</a>`
+          : '<span style="color:var(--text3)">—</span>'
+      }</td>
+    </tr>
+  `).join('');
+}
+
+async function loadMarkets() {
+  const raw = await fetchJSON('/api/trades/markets');
+  const data = unwrapRows(raw);
+  const src = payloadSource(raw, 'gamma');
+  if (!data.length) {
+    el('markets-breakdown').innerHTML =
+      '<div style="color:var(--text3);font-family:var(--mono);font-size:11px">No data</div>';
+    return;
+  }
+  if (src === 'db') {
+    const maxAbs = Math.max(...data.map(d => Math.abs(+(d.total_pnl ?? d.volume) || 0)), 1e-6);
+    el('markets-breakdown').innerHTML = data.slice(0, 8).map(m => {
+      const pnl = +(m.total_pnl || 0);
+      const w = Math.min(100, (Math.abs(pnl) / maxAbs) * 100);
+      const col = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+      return `
+    <div class="market-item">
+      <div class="market-label" title="${m.market_q||''}">${truncate(m.market_q||'—', 22)}</div>
+      <div class="market-bar-wrap">
+        <div class="market-bar" style="width:${w.toFixed(1)}%;background:${col}"></div>
+      </div>
+      <div class="market-pnl" style="color:${col}">${fmtPnl(pnl)} <span style="color:var(--text3);font-size:10px">(${m.cnt ?? 0})</span></div>
+    </div>`;
+    }).join('');
+    return;
+  }
+  const maxVolume = Math.max(...data.map(d => Math.abs(+d.volume)), 1e-9);
+  el('markets-breakdown').innerHTML = data.slice(0,6).map(m => `
+    <div class="market-item">
+      <div class="market-label" title="${m.market_q||''}">${truncate(m.market_q||'—', 22)}</div>
+      <div class="market-bar-wrap">
+        <div class="market-bar" style="width:${(Math.abs(+m.volume)/maxVolume*100).toFixed(1)}%;background:var(--green)"></div>
+      </div>
+      <div class="market-pnl" style="color:var(--green)">$${fmtNum(+m.volume, 0)}</div>
+    </div>
+  `).join('');
+}
+
+async function loadHourly() {
+  const raw = await fetchJSON('/api/hourly_pnl');
+  const data = unwrapRows(raw);
+  const isDb = payloadSource(raw, 'gamma') === 'db';
+  if (hourlyChart && hourlyChart._polyDollars !== isDb) {
+    hourlyChart.destroy();
+    hourlyChart = null;
+  }
+  const labels = data.map(d => d.hour || '—');
+  const values = data.map(d => +(+d.pnl).toFixed(2));
+  if (!hourlyChart) initHourlyChart(labels, values, isDb);
+  else updateChart(hourlyChart, labels, values);
+}
+
+async function loadQuotes() {
+  const raw = await fetchJSON('/api/quotes/recent');
+  const data = unwrapRows(raw);
+  const modelLabel = (m) => {
+    if (m === 'live') return 'live';
+    return m || 'live';
+  };
+  el('quotes-body').innerHTML = data.map(q => `
+    <div class="quote-row">
+      <span style="color:var(--purple)">${modelLabel(q.model_type)}</span>
+      <span style="color:var(--text2);overflow:hidden;text-overflow:ellipsis">${truncate(q.market_id||'—', 16)}</span>
+      <span style="color:var(--yellow)">${(+q.fair_price).toFixed(3)}</span>
+      <span style="color:var(--blue)">${(+q.bid).toFixed(3)} / ${(+q.ask).toFixed(3)}</span>
+      <span style="color:${(+q.edge)>=0.015?'var(--green)':'var(--text3)'}">${(+q.edge).toFixed(3)}</span>
+      <span class="${q.placed?'placed-yes':'placed-no'}">${q.placed?'✓':'—'}</span>
+    </div>
+  `).join('') || '<div style="padding:12px 0;color:var(--text3);font-family:var(--mono);font-size:11px">No quotes yet</div>';
+}
+
+async function loadLogs() {
+  try {
+    const data = await fetchJSON('/api/logs');
+    const logEl = el('log-output');
+    if (data.lines && data.lines.length) {
+      logEl.innerHTML = data.lines.map(line => {
+        let cls = 'log-line';
+        if (line.includes('ERROR') || line.includes('CRIT')) cls += ' error';
+        else if (line.includes('WARNING') || line.includes('WARN')) cls += ' warning';
+        else if (line.includes('LIVE_DATA') || line.includes('TOP_MARKET')) cls += ' trade';
+        else cls += ' info';
+        return `<div class="${cls}">${line}</div>`;
+      }).join('');
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+  } catch(e) {
+    // Feed not available yet — show placeholder
+    el('log-output').innerHTML =
+      '<div class="log-line info">Live data feed not available yet.</div>';
+  }
+}
+
+async function loadExecutionTelemetry() {
+  try {
+    const d = await fetchJSON('/api/execution_telemetry');
+    const pct = (v) => (Number(v || 0) * 100).toFixed(2) + '%';
+    const num = (v, n = 4) => Number(v || 0).toFixed(n);
+    const thresholds = d.thresholds || {};
+    const scoreWeights = d.score_weights || {};
+    const scoreThresholds = d.score_thresholds || {};
+    const rateTone = (v, good, warn) => {
+      const x = Number(v || 0);
+      if (x >= good) return 'var(--green)';
+      if (x >= warn) return 'var(--yellow)';
+      return 'var(--red)';
+    };
+    const qHit = Number(d.quote_hit_rate_cycle || 0);
+    const ack = Number(d.ack_rate_cycle || 0);
+    const fill = Number(d.fill_rate_cycle || 0);
+    const wQhit = Number(scoreWeights.qhit ?? 0.35);
+    const wAck = Number(scoreWeights.ack ?? 0.40);
+    const wFill = Number(scoreWeights.fill ?? 0.25);
+    const weightDenom = (wQhit + wAck + wFill) || 1.0;
+    const qualityScore = ((qHit * wQhit) + (ack * wAck) + (fill * wFill)) / weightDenom * 100.0;
+
+    el('exec-hit').textContent = `Q-HIT ${pct(d.quote_hit_rate_cycle)} | AVG ${pct(d.quote_hit_rate_avg)}`;
+    el('exec-ack').textContent = `ACK ${pct(d.ack_rate_cycle)} | AVG ${pct(d.ack_rate_avg)}`;
+    el('exec-fill').textContent = `FILL ${pct(d.fill_rate_cycle)} | AVG ${pct(d.fill_rate_avg)}`;
+    el('exec-edge').textContent = `EDGE ${num(d.avg_edge_cycle)} | AVG ${num(d.avg_edge_avg)}`;
+    el('exec-dist').textContent = `DIST ${num(d.avg_order_distance_cycle)} | AVG ${num(d.avg_order_distance_avg)}`;
+    el('exec-hit').style.color = rateTone(qHit, Number(thresholds.qhit_good ?? 0.45), Number(thresholds.qhit_warn ?? 0.20));
+    el('exec-ack').style.color = rateTone(ack, Number(thresholds.ack_good ?? 0.75), Number(thresholds.ack_warn ?? 0.50));
+    el('exec-fill').style.color = rateTone(fill, Number(thresholds.fill_good ?? 0.30), Number(thresholds.fill_warn ?? 0.12));
+    el('exec-edge').style.color = 'var(--yellow)';
+    el('exec-dist').style.color = 'var(--blue)';
+
+    el('exec-counts').textContent =
+      `considered=${Number(d.quotes_considered_cycle || 0)} ` +
+      `eligible=${Number(d.quotes_eligible_cycle || 0)} ` +
+      `attempts=${Number(d.order_attempts_cycle || 0)} ` +
+      `acks=${Number(d.order_acks_cycle || 0)} ` +
+      `fills=${Number(d.fills_cycle || 0)}`;
+    el('exec-score').textContent = `SCORE ${qualityScore.toFixed(1)}`;
+    const scoreGood = Number(scoreThresholds.good ?? 55.0);
+    const scoreWarn = Number(scoreThresholds.warn ?? 35.0);
+    el('exec-score').style.color =
+      qualityScore >= scoreGood ? 'var(--green)' : (qualityScore >= scoreWarn ? 'var(--yellow)' : 'var(--red)');
+
+    const ts = d.updated_at ? new Date(d.updated_at) : null;
+    el('exec-updated').textContent = ts && !Number.isNaN(ts.valueOf()) ? ts.toLocaleTimeString() : 'n/a';
+  } catch (_e) {
+    el('exec-hit').textContent = 'Q-HIT —';
+    el('exec-ack').textContent = 'ACK —';
+    el('exec-fill').textContent = 'FILL —';
+    el('exec-edge').textContent = 'EDGE —';
+    el('exec-dist').textContent = 'DIST —';
+    el('exec-counts').textContent = 'considered=0 eligible=0 attempts=0 acks=0 fills=0';
+    el('exec-score').textContent = 'SCORE —';
+    el('exec-score').style.color = 'var(--text2)';
+    el('exec-updated').textContent = 'n/a';
+  }
+}
+
+// ─── Refresh all ─────────────────────────────────────────────────────────────
+async function safeLoad(name, fn) {
+  try {
+    await fn();
+  } catch (e) {
+    console.error(`[dashboard] ${name}`, e);
+  }
+}
+
+async function refreshAll() {
+  el('last-update').textContent = 'Refreshing…';
+  try {
+    await loadSummary();
+  } catch (e) {
+    console.error('[dashboard] loadSummary', e);
+    el('stat-pnl-sub').textContent =
+      'Could not load /api/summary. Check server logs and outbound HTTPS to Gamma + Binance.';
+    el('stat-trades-sub').textContent = (e && e.message) ? String(e.message).slice(0, 140) : 'Request failed';
+  }
+  applyDashboardChrome();
+  await Promise.all([
+    safeLoad('loadStatus', loadStatus),
+    safeLoad('loadPnlCurve', loadPnlCurve),
+    safeLoad('loadBtc', loadBtc),
+    safeLoad('loadTrades', loadTrades),
+    safeLoad('loadMarkets', loadMarkets),
+    safeLoad('loadHourly', loadHourly),
+    safeLoad('loadQuotes', loadQuotes),
+    safeLoad('loadLogs', loadLogs),
+    safeLoad('loadExecutionTelemetry', loadExecutionTelemetry),
+  ]);
+  el('last-update').textContent = 'Updated ' + new Date().toLocaleTimeString();
+}
+
+function toggleAutoRefresh() {
+  autoRefreshOn = !autoRefreshOn;
+  el('auto-label').textContent = autoRefreshOn ? 'ON' : 'OFF';
+  if (autoRefreshOn) startAutoRefresh();
+  else clearInterval(autoTimer);
+}
+
+function startAutoRefresh() {
+  clearInterval(autoTimer);
+  autoTimer = setInterval(refreshAll, 15000);
+}
+
+function setupOpsLegend() {
+  const legendBtn = el('ops-legend');
+  if (!legendBtn) return;
+  const legendTip = el('ops-legend-tip');
+  if (!legendTip) return;
+
+  const setExpanded = (expanded) => legendBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  const isExpanded = () => legendBtn.getAttribute('aria-expanded') === 'true';
+  const clearPlacement = () => {
+    legendTip.classList.remove('left');
+    legendTip.classList.remove('above');
+  };
+  const updatePlacement = () => {
+    clearPlacement();
+    // Measure on-screen bounds and flip if tooltip would clip viewport.
+    const rect = legendTip.getBoundingClientRect();
+    if (rect.right > (window.innerWidth - 8)) legendTip.classList.add('left');
+    if (rect.bottom > (window.innerHeight - 8)) legendTip.classList.add('above');
+  };
+
+  legendBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const next = !isExpanded();
+    setExpanded(next);
+    if (next) updatePlacement();
+  });
+
+  legendBtn.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      setExpanded(false);
+      legendBtn.blur();
+    }
+  });
+
+  legendBtn.addEventListener('mouseenter', updatePlacement);
+  legendBtn.addEventListener('focus', updatePlacement);
+  window.addEventListener('resize', () => {
+    if (isExpanded()) updatePlacement();
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!legendBtn.contains(event.target)) setExpanded(false);
+  });
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+setupOpsLegend();
+refreshAll();
+startAutoRefresh();
+</script>
+</body>
+</html>
