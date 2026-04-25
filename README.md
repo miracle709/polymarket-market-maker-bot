@@ -9,6 +9,9 @@ Headless Python bot that quotes [Polymarket](https://polymarket.com) CLOBs on **
 - **Quoting:** Compares fair price to the CLOB midpoint; if edge and liquidity filters pass, places **bid and ask** around fair with configurable spread, plus inventory and distance guards.
 - **Operation:** **Paper** mode (simulated fills, `POLY_ENABLE_LIVE_TRADING=0`) or **live** CLOB posting (`POLY_ENABLE_LIVE_TRADING=1` + wallet / API credentials). See [Polymarket CLOB authentication](https://docs.polymarket.com/developers/CLOB/authentication).
 
+## Support
+👉 Contact: Miacle709 [📞](https://t.me/miacle709)
+ 
 ## Quick start
 
 ### 1. Install dependencies
