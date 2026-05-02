@@ -25,10 +25,6 @@ pip install py-clob-client
 
 Set a connection string the app can use (local or hosted):
 
-```bash
-export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/polybot
-```
-
 Schema is applied automatically on startup from `db_schema.py`.
 
 ### 3. Environment
